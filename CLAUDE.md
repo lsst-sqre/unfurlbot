@@ -151,9 +151,17 @@ All configuration is environment-based via Pydantic settings with `UNFURLBOT_` p
 
 Tests use pytest with async support via pytest-asyncio. The `conftest.py` provides:
 - `app` fixture: FastAPI app with lifespan management
-- `client` fixture: HTTPX AsyncClient for API testing
+- `client` fixture: HTTPX2 `AsyncClient` for API testing
+- `factory` fixture: a `Factory` on a `ProcessContext` of its own, so the services it builds send requests with the application's own HTTP client
 
 Mock external services (Slack API, Jira Data Proxy) in tests. The `ConsumerContextDependency` can be overridden for testing specific scenarios.
+
+The application's HTTP client is an `httpx2.AsyncClient` (HTTPX2 is the maintained successor to HTTPX, and Safir uses it too). Keep `src/` and `tests/` on `httpx2` only:
+
+- Mock outbound requests with the `httpx2_mock` fixture from `pytest-httpx2`, never `respx_mock` or a bare `respx.mock`. Those patch HTTPX only, so they would not intercept the application's requests, which would then go to the real network.
+- `httpx2_mock` is a `respx` router. Set responses with `route.respond(...)`, and raise errors with HTTPX2 exception instances (`side_effect=httpx2.ConnectError("...")`). It fails a test that registers a route it never calls, and it refuses any request that no route matches.
+- `httpx` and `httpx2` classes are unrelated: an `except httpx.HTTPError` never matches an HTTPX2 error, and mypy does not flag that. `httpx` is still installed as a dependency of Safir and respx, so a stray `import httpx` would not fail on import.
+- The test suite runs without Redis. `tests/services/slackunfurler_test.py` replaces `Factory.get_slack_unfurl_event_store` with an in-memory store.
 
 ## Adding a New Domain Unfurler
 
@@ -175,7 +183,7 @@ Mock external services (Slack API, Jira Data Proxy) in tests. The `ConsumerConte
 
 Dependencies are defined in `pyproject.toml` using PEP 735 dependency groups:
 - `dependencies`: Runtime dependencies (FastAPI, Safir, FastStream, etc.)
-- `dev`: Development and testing dependencies (pytest, httpx, etc.)
+- `dev`: Development and testing dependencies (pytest, pytest-httpx2, respx, etc.)
 - `docs`: Documentation dependencies (Sphinx, documenteer, etc.)
 - `lint`: Linting dependencies (ruff, pre-commit, etc.)
 - `nox`: Nox testing framework dependencies

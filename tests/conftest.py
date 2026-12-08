@@ -7,7 +7,7 @@ from collections.abc import AsyncIterator
 import pytest_asyncio
 from asgi_lifespan import LifespanManager
 from faststream_fastapi import FastStreamAPI
-from httpx import ASGITransport, AsyncClient
+from httpx2 import ASGITransport, AsyncClient
 
 from unfurlbot import main
 
@@ -26,7 +26,7 @@ async def app() -> AsyncIterator[FastStreamAPI]:
 
 @pytest_asyncio.fixture
 async def client(app: FastStreamAPI) -> AsyncIterator[AsyncClient]:
-    """Return an ``httpx.AsyncClient`` configured to talk to the test app."""
+    """Return an ``httpx2.AsyncClient`` configured to talk to the test app."""
     async with AsyncClient(
         base_url="https://example.com/", transport=ASGITransport(app=app)
     ) as client:

@@ -127,8 +127,10 @@ class DomainUnfurler(ABC):
             A logger bound with the token and message context.
         """
         # https://api.slack.com/methods/chat.postMessage
+        # The token is sent only in the Authorization header. Slack does not
+        # accept it as an attribute of a JSON body, and the body is logged
+        # if the request is rejected.
         body = message.to_slack()
-        body["token"] = config.slack_token.get_secret_value()
         r = await self._http_client.post(
             "https://slack.com/api/chat.postMessage",
             json=body,
@@ -152,7 +154,7 @@ class DomainUnfurler(ABC):
                 "Failed to send Slack message",
                 response=resp_json,
                 status_code=r.status_code,
-                reply_message=body.pop("token"),
+                reply_message=body,
                 channel=message.channel,
                 thread_ts=message.thread_ts,
                 token=token,

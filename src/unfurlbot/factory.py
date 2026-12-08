@@ -3,7 +3,7 @@
 from dataclasses import dataclass
 from typing import Self
 
-from httpx import AsyncClient
+from httpx2 import AsyncClient
 from redis.asyncio import Redis
 from structlog.stdlib import BoundLogger
 

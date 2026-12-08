@@ -8,7 +8,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from unittest.mock import AsyncMock
 
-import httpx
+import httpx2
 import pytest
 from pydantic import SecretStr
 from rubin.squarebot.models.kafka import SquarebotSlackMessageValue
@@ -47,14 +47,14 @@ async def test_rejected_post_does_not_log_the_slack_token(
     token = config.slack_token.get_secret_value()
     caplog.set_level(logging.DEBUG)
     rejection = {"ok": False, "error": "channel_not_found"}
-    slack_requests: list[httpx.Request] = []
+    slack_requests: list[httpx2.Request] = []
 
-    def handler(request: httpx.Request) -> httpx.Response:
+    def handler(request: httpx2.Request) -> httpx2.Response:
         if request.url == CHAT_POST_MESSAGE_URL:
             slack_requests.append(request)
-            return httpx.Response(200, json=rejection)
+            return httpx2.Response(200, json=rejection)
         assert request.url == ISSUE_URL
-        return httpx.Response(200, json=ISSUE_DATA)
+        return httpx2.Response(200, json=ISSUE_DATA)
 
     unfurl_event_store = AsyncMock(spec=SlackUnfurlEventStore)
     unfurl_event_store.has_event.return_value = False
@@ -68,8 +68,8 @@ async def test_rejected_post_does_not_log_the_slack_token(
         text="Working on DM-42877",
         slack_event="{}",
     )
-    async with httpx.AsyncClient(
-        transport=httpx.MockTransport(handler)
+    async with httpx2.AsyncClient(
+        transport=httpx2.MockTransport(handler)
     ) as http_client:
         unfurler = JiraUnfurler(
             jira_client=JiraIssueClient(
@@ -85,7 +85,7 @@ async def test_rejected_post_does_not_log_the_slack_token(
             await unfurler.process_slack(message)
 
     # Neither the structlog events nor the standard library log records
-    # (HTTPX logs each request) contain the token.
+    # (HTTPX2 logs each request) contain the token.
     assert token not in repr(logs)
     assert token not in caplog.text
 
@@ -105,5 +105,5 @@ async def test_rejected_post_does_not_log_the_slack_token(
     assert len(errors) == 1
     assert errors[0]["event"] == "Failed to send Slack message"
     assert errors[0]["response"] == rejection
-    assert errors[0]["status_code"] == httpx.codes.OK
+    assert errors[0]["status_code"] == httpx2.codes.OK
     assert errors[0]["reply_message"] == body

@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Annotated, Any, Self
 
-from httpx import AsyncClient
+from httpx2 import AsyncClient
 from pydantic import BaseModel, Field, field_validator
 from safir.pydantic import normalize_datetime
 

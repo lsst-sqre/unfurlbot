@@ -3,12 +3,14 @@
 from __future__ import annotations
 
 import json
+import logging
 from datetime import UTC, datetime
 from pathlib import Path
 
 import httpx2
 import pytest
 import respx
+from pydantic import SecretStr
 from rubin.squarebot.models.kafka import SquarebotSlackMessageValue
 from rubin.squarebot.models.slack import SlackChannelType, SlackMessageType
 from structlog.testing import capture_logs
@@ -137,6 +139,59 @@ async def test_unfurl_logs_a_message_that_slack_rejects(
     assert errors[0]["response"] == rejection
     assert errors[0]["status_code"] == httpx2.codes.OK
     assert errors[0]["token"] == "DM-42877"
+
+
+@pytest.mark.asyncio
+async def test_rejected_post_does_not_log_the_slack_token(
+    factory: Factory,
+    httpx2_mock: respx.MockRouter,
+    unfurl_event_store: InMemoryUnfurlEventStore,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """When Slack rejects a ``chat.postMessage`` request, the error log
+    carries the message that was posted and not the Slack bot token, which
+    is sent only in the ``Authorization`` header.
+    """
+    # A value that cannot be mistaken for anything else in a log record.
+    monkeypatch.setattr(
+        config, "slack_token", SecretStr("dummy-slack-bot-token")
+    )
+    token = config.slack_token.get_secret_value()
+    caplog.set_level(logging.DEBUG)
+    rejection = {"ok": False, "error": "channel_not_found"}
+    httpx2_mock.get(ISSUE_URL).respond(json=ISSUE_DATA)
+    slack_route = httpx2_mock.post(CHAT_POST_MESSAGE_URL).respond(
+        json=rejection
+    )
+
+    unfurler = factory.get_slack_unfurler()
+    with capture_logs() as logs:
+        await unfurler.process_message(make_message("Working on DM-42877"))
+
+    # Neither the structlog events nor the standard library log records
+    # (HTTPX2 logs each request) contain the token.
+    assert token not in repr(logs)
+    assert token not in caplog.text
+
+    # The request authenticates with the header alone. Slack does not accept
+    # a token as an attribute of a JSON body.
+    assert slack_route.call_count == 1
+    request = slack_route.calls.last.request
+    assert request.headers["Authorization"] == f"Bearer {token}"
+    assert token not in request.content.decode()
+    body = json.loads(request.content)
+    assert "token" not in body
+    assert body["channel"] == CHANNEL
+    assert body["thread_ts"] == THREAD_TS
+
+    # The error log carries Slack's response and the message that was posted.
+    errors = [log for log in logs if log["log_level"] == "error"]
+    assert len(errors) == 1
+    assert errors[0]["event"] == "Failed to send Slack message"
+    assert errors[0]["response"] == rejection
+    assert errors[0]["status_code"] == httpx2.codes.OK
+    assert errors[0]["reply_message"] == body
 
 
 @pytest.mark.asyncio

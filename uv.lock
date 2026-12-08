@@ -2990,7 +2990,7 @@ requires-dist = [
     { name = "pydantic", specifier = ">=2.12.0" },
     { name = "pydantic-settings", specifier = ">=2.11.0" },
     { name = "rubin-squarebot", specifier = ">=0.10.0" },
-    { name = "safir", extras = ["kafka", "redis"], specifier = ">=15.0.0" },
+    { name = "safir", extras = ["kafka", "redis"], specifier = ">=16.0.0" },
     { name = "starlette", specifier = ">=1.3.0" },
     { name = "uvicorn", extras = ["standard"], specifier = ">=0.38.0" },
 ]

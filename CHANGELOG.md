@@ -7,6 +7,21 @@ Find changes for the upcoming release in the project's [changelog.d directory](h
 
 <!-- scriv-insert-here -->
 
+<a id='changelog-0.5.6'></a>
+## 0.5.6 (2026-12-08)
+
+### Bug fixes
+
+- Unfurlbot no longer writes its Slack bot token to its log. When Slack rejected a `chat.postMessage` request (a response with `ok` set to false), the "Failed to send Slack message" error log recorded the token as its `reply_message` field. That field now holds the message that was posted, as intended. The token is also no longer added to the JSON body of the request, where Slack does not accept it. It is sent only in the `Authorization` header.
+
+### Other changes
+
+- Unfurlbot now uses [HTTPX2](https://pydantic.dev/docs/httpx2/get-started/) instead of HTTPX for its requests to the Jira Data Proxy and to Slack, following Safir 16.0.0, which switched all of its interfaces to HTTPX2 because HTTPX is no longer publicly maintained. Safir 16.0.0 or later is now required. Apart from the bug fix above, Unfurlbot sends the same requests and handles the responses in the same way, but there are a few differences that operators may notice. On requests to the Jira Data Proxy and to Slack, the `User-Agent` is now `python-httpx2/<version>` rather than `python-httpx/<version>` and `Accept-Encoding` also offers `zstd`. HTTPX2 verifies TLS certificates against the operating system's trust store, which in the Docker image is the Debian `ca-certificates` package, rather than the certifi bundle. Its loggers are named `httpx2` and `httpcore2` rather than `httpx` and `httpcore`.
+
+- The requests to the Jira Data Proxy and to Slack's `chat.postMessage` method are now covered by the test suite.
+
+- Update pinned dependencies, including FastAPI 0.165.2, Uvicorn 0.56.0, faststream 0.7.9, faststream-fastapi 1.5.0, aiokafka 0.15.0, redis 8.2.0, and uv 0.13.13 (in the Dockerfile, CI, and pre-commit configuration as well as `uv.lock`).
+
 <a id='changelog-0.5.5'></a>
 ## 0.5.5 (2026-11-19)
 

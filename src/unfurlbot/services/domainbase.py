@@ -6,7 +6,7 @@ from abc import ABC, abstractmethod
 from datetime import UTC, datetime
 from typing import ClassVar
 
-from httpx import AsyncClient
+from httpx2 import AsyncClient
 from rubin.squarebot.models.kafka import SquarebotSlackMessageValue
 from structlog.stdlib import BoundLogger
 

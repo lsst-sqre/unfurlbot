@@ -5,7 +5,77 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import httpx2
+import pytest
+import respx
+
+from unfurlbot.config import config
+from unfurlbot.factory import Factory
 from unfurlbot.storage.jiraissues import JiraIssueSummary
+
+
+def issue_url(issue_key: str) -> str:
+    """Return the URL of an issue in the Jira Data Proxy."""
+    return f"{config.jira_proxy_url}/rest/api/2/issue/{issue_key}"
+
+
+@pytest.mark.asyncio
+async def test_get_issue_requests_the_jira_data_proxy(
+    factory: Factory, httpx2_mock: respx.MockRouter
+) -> None:
+    """An issue is fetched from the Jira Data Proxy with the Gafaelfawr
+    token, within the configured timeout.
+    """
+    data = json.loads(
+        (Path(__file__).parent / "data" / "DM-42877.json").read_text()
+    )
+    route = httpx2_mock.get(issue_url("DM-42877")).respond(json=data)
+
+    issue = await factory.get_jira_client().get_issue("DM-42877")
+
+    assert route.call_count == 1
+    request = route.calls.last.request
+    token = config.gafaelfawr_token.get_secret_value()
+    assert request.headers["Authorization"] == f"Bearer {token}"
+    timeout = config.jira_timeout.total_seconds()
+    assert request.extensions["timeout"] == {
+        "connect": timeout,
+        "read": timeout,
+        "write": timeout,
+        "pool": timeout,
+    }
+    assert issue.key == "DM-42877"
+    assert issue.status_label == "In Progress"
+
+
+@pytest.mark.asyncio
+async def test_get_issue_raises_for_an_error_response(
+    factory: Factory, httpx2_mock: respx.MockRouter
+) -> None:
+    """An error status from the Jira Data Proxy is raised to the caller."""
+    httpx2_mock.get(issue_url("DM-0")).respond(
+        404, json={"errorMessages": ["Issue does not exist."], "errors": {}}
+    )
+
+    with pytest.raises(httpx2.HTTPStatusError) as exc_info:
+        await factory.get_jira_client().get_issue("DM-0")
+
+    assert exc_info.value.response.status_code == httpx2.codes.NOT_FOUND
+
+
+@pytest.mark.asyncio
+async def test_get_issue_raises_for_a_timeout(
+    factory: Factory, httpx2_mock: respx.MockRouter
+) -> None:
+    """A request that times out is raised to the caller, not retried."""
+    route = httpx2_mock.get(issue_url("DM-42877")).mock(
+        side_effect=httpx2.ReadTimeout("timed out")
+    )
+
+    with pytest.raises(httpx2.ReadTimeout):
+        await factory.get_jira_client().get_issue("DM-42877")
+
+    assert route.call_count == 1
 
 
 def test_parsing_dm_42877() -> None:

@@ -40,11 +40,41 @@ make update-deps
 
 `make update-deps` updates every package in `uv.lock` and every prek hook (see below), and runs `./scripts/update-uv-version.sh`. Use `make update` to do that and re-run `make init`.
 
-The command takes the newest release that is at least seven days old, for the packages, the hooks and uv itself. The packages that Rubin Observatory publishes are exempt from this wait, so the command takes their newest release. They are listed in the `UV_COOLDOWN_EXEMPT` variable in the `Makefile`: documenteer, rubin-squarebot, safir, and safir-logging. To exempt another package, add its name to that variable.
-
-Because of the wait, a package whose locked release is less than seven days old moves back to an older release when you run `make update-deps`, unless the package is exempt. This can happen to a release that a Dependabot security update has just locked. To take the newer release of that package again, run `uv lock --upgrade-package <name>` after `make update-deps`.
+The command takes the newest release that is at least seven days old, for the packages, the hooks and uv itself. The packages that Rubin Observatory publishes are exempt from this wait, so the command takes their newest release. They are listed in the `UV_COOLDOWN_EXEMPT` variable in the `Makefile`: documenteer, rubin-squarebot, safir, and safir-logging. To exempt another package for good, add its name to that variable; to exempt one for a few days, see [below](#when-the-wait-blocks-a-release-you-need).
 
 `./scripts/update-uv-version.sh` looks up the newest uv release that is at least seven days old and writes it to `UV_VERSION` in the workflows under `.github/workflows/` and to the uv image tag in the `Dockerfile` (every `Dockerfile*` in the repository root). After `make update-deps` this is the uv release that `uv.lock` pins. Nothing else changes those two, so CI and the image build use a new uv release only after a pull request made with `make update-deps`. The script takes no version argument. It doesn't change `.devcontainer/Dockerfile`, which has its own uv pin.
+
+#### When the wait blocks a release you need
+
+`make update-deps` can't take a release that is less than seven days old unless the package is exempt. You see that in two ways:
+
+- `pyproject.toml` requires such a release, because you or a Dependabot security update raised a requirement. `make update-deps` stops with "No solution found", and the scheduled `Periodic CI` workflow, which runs it, fails the same way, until the release is seven days old.
+- `uv.lock` holds such a release and `pyproject.toml` doesn't require it, for example after a Dependabot security update of a package that only the lock names. `make update-deps` moves the package back to an older release. `uv lock --upgrade-package <name>` after `make update-deps` takes the newer release again, but only until the next `make update-deps`.
+
+To keep the release, exempt the package for now and pin it, in one commit:
+
+1. In the `Makefile`, below the `UV_COOLDOWN_EXEMPT` list:
+
+   ```make
+   # Temporary: example-package 1.2.3 (released 2027-01-05).
+   # Remove with its constraint in pyproject.toml after 2027-01-12:
+   # https://github.com/lsst-sqre/unfurlbot/issues/<number>
+   UV_COOLDOWN_EXEMPT += example-package
+   ```
+
+2. In `pyproject.toml`, under `[tool.uv]` (add the table if it isn't there yet):
+
+   ```toml
+   [tool.uv]
+   # Temporary: see UV_COOLDOWN_EXEMPT in the Makefile.
+   constraint-dependencies = ["example-package==1.2.3"]
+   ```
+
+   The pin is needed. An exempt package gets its newest release with no wait, so without the pin a later `make update-deps` could take a release that is newer than the one you checked.
+
+3. Open an issue to remove both, and link it in the `Makefile` comment.
+
+When the release is seven days old, delete the `+=` line and the constraint, and run `make update-deps`.
 
 ### Lint hooks
 

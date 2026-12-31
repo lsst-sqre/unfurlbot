@@ -21,7 +21,7 @@ after `--`.
 
 ## Lint
 
-- `lint_touched`: `uv run --group=lint pre-commit run --files {files}`
+- `lint_touched`: `uv run --group=lint prek run --files {files}`
 - `lint_all`: `uv run --only-group=nox nox -s lint`
 
 ## Typing

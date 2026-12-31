@@ -21,7 +21,7 @@ Unfurlbot is a Squarebot backend that provides link unfurling for tokens like Ji
 ```bash
 make init
 ```
-Sets up the development environment by installing dependencies with uv and configuring pre-commit hooks.
+Sets up the development environment by installing dependencies with uv and installing the Git hooks with prek.
 
 ### Running the Application
 ```bash
@@ -67,19 +67,19 @@ Runs mypy on the noxfile, src, and tests.
 ```bash
 make lint
 # Or directly:
-uv run --only-group=lint pre-commit run --all-files
+uv run --only-group=lint prek run --all-files
 # (nox session equivalent:)
 uv run --only-group=nox nox -s lint
 ```
-Runs Ruff for formatting and linting via pre-commit.
+Runs the hooks in `.pre-commit-config.yaml` with prek: Ruff for formatting and linting, `uv-lock`, and the file checks from pre-commit-hooks.
 
 ### Dependency Management
 ```bash
 # Update all dependencies and re-run make init
 make update
 
-# Update only dependency pins (regenerates uv.lock, runs pre-commit
-# autoupdate, and refreshes the pinned uv version)
+# Update only dependency pins (regenerates uv.lock, updates the prek hook
+# pins, and refreshes the pinned uv version)
 make update-deps
 
 # Bump the pinned uv version everywhere (Dockerfile, devcontainer, CI)
@@ -87,11 +87,15 @@ make update-uv UV_VERSION=0.11.21
 ```
 Uses uv to manage dependencies via `uv.lock`. Dependencies are defined in `pyproject.toml` using PEP 735 dependency groups. `make update-deps` also runs `./scripts/update-uv-version.sh`, which propagates the pinned uv version (default `0.11.21`) into the production `Dockerfile`, `.devcontainer/Dockerfile`, and the `UV_VERSION` env in the GitHub Actions workflows.
 
+**Hooks:** each hook repository in `.pre-commit-config.yaml` is pinned to a commit SHA with a `# frozen: <tag>` comment. Update the pins with `make update-deps` (`prek autoupdate --freeze --cooldown-days 7`, with the `--exclude-tag` patterns in `PREK_EXCLUDE_TAGS` that skip pre-release tags); **never run a plain `prek autoupdate`**, which puts tags back and takes pre-releases. The hooks wait seven days before they take a release; the packages in `uv.lock` do not. A pinned hook still installs its tool from PyPI, so the pin covers the hook repository only.
+
+**Dependabot:** opens monthly grouped pull requests for the GitHub Actions, the Docker base image and `pre-commit` (the hook pins, where it updates the commit and the `# frozen:` comment together). Each of these updates waits seven days before it takes a release; security updates do not wait. Dependabot has no version updates for `uv.lock`.
+
 ### Available Nox Sessions
 
 The project uses nox for test automation. Available sessions (defined in `noxfile.py`):
 
-- **lint**: Run pre-commit hooks on all files
+- **lint**: Run the prek hooks on all files
 - **typing**: Run mypy type checking on src and tests
 - **test**: Run pytest with Kafka testcontainers (includes coverage)
 - **test-coverage**: Run tests and display coverage report
@@ -185,7 +189,7 @@ Dependencies are defined in `pyproject.toml` using PEP 735 dependency groups:
 - `dependencies`: Runtime dependencies (FastAPI, Safir, FastStream, etc.)
 - `dev`: Development and testing dependencies (pytest, pytest-httpx2, respx, etc.)
 - `docs`: Documentation dependencies (Sphinx, documenteer, etc.)
-- `lint`: Linting dependencies (ruff, pre-commit, etc.)
+- `lint`: Linting dependencies (ruff, prek)
 - `nox`: Nox testing framework dependencies
 - `typing`: Type checking dependencies (mypy, type stubs, etc.)
 

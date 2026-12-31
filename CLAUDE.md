@@ -8,7 +8,7 @@ Unfurlbot is a Squarebot backend that provides link unfurling for tokens like Ji
 
 **Tech Stack:**
 - Python 3.14 (pinned via `.python-version`; `requires-python = ">=3.14"`)
-- uv `0.11.21` for dependency management (a single committed `uv.lock`)
+- uv for dependency management (a single committed `uv.lock`); the uv version that CI and the Docker image build install is `UV_VERSION` in the workflows and the uv image tag in the `Dockerfile`
 - FastAPI for HTTP endpoints
 - FastStream for Kafka message consumption
 - Safir library for Rubin Observatory infrastructure patterns
@@ -82,10 +82,11 @@ make update
 # pins, and refreshes the pinned uv version)
 make update-deps
 
-# Bump the pinned uv version everywhere (Dockerfile, devcontainer, CI)
-make update-uv UV_VERSION=0.11.21
+# Run only ./scripts/update-uv-version.sh (the script takes no version
+# argument)
+make update-uv
 ```
-Uses uv to manage dependencies via `uv.lock`. Dependencies are defined in `pyproject.toml` using PEP 735 dependency groups. `make update-deps` also runs `./scripts/update-uv-version.sh`, which propagates the pinned uv version (default `0.11.21`) into the production `Dockerfile`, `.devcontainer/Dockerfile`, and the `UV_VERSION` env in the GitHub Actions workflows.
+Uses uv to manage dependencies via `uv.lock`. Dependencies are defined in `pyproject.toml` using PEP 735 dependency groups. `make update-deps` also runs `./scripts/update-uv-version.sh`, which looks up the newest uv release that is at least seven days old and writes it to the `UV_VERSION` env in the GitHub Actions workflows and to the uv image tag in the production `Dockerfile` (every `Dockerfile*` in the repository root). The script takes no version argument, and it does not change `.devcontainer/Dockerfile`, which has its own uv pin.
 
 **Hooks:** each hook repository in `.pre-commit-config.yaml` is pinned to a commit SHA with a `# frozen: <tag>` comment. Update the pins with `make update-deps` (`prek autoupdate --freeze --cooldown-days 7`, with the `--exclude-tag` patterns in `PREK_EXCLUDE_TAGS` that skip pre-release tags); **never run a plain `prek autoupdate`**, which puts tags back and takes pre-releases. The hooks wait seven days before they take a release; the packages in `uv.lock` do not. A pinned hook still installs its tool from PyPI, so the pin covers the hook repository only.
 

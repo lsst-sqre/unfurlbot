@@ -6,7 +6,7 @@ Unfurlbot is developed with [FastAPI](https://fastapi.tiangolo.com), [FastStream
 
 ## Development
 
-Unfurlbot targets **Python 3.14** and uses [uv](https://docs.astral.sh/uv/) (pinned to `0.11.21`) for dependency management, with a single committed `uv.lock`.
+Unfurlbot targets **Python 3.14** and uses [uv](https://docs.astral.sh/uv/) for dependency management, with a single committed `uv.lock`. The uv version that CI and the Docker image build install is pinned in `UV_VERSION` in the workflows and in the uv image tag in the `Dockerfile`.
 
 ### Environment set up
 
@@ -38,7 +38,9 @@ make run
 make update-deps
 ```
 
-`make update-deps` regenerates `uv.lock`, updates the prek hooks (see below), and refreshes the pinned uv version (default `0.11.21`) across the `Dockerfile`, `.devcontainer/Dockerfile`, and the CI workflows via `./scripts/update-uv-version.sh`. Use `make update` to do that and re-run `make init`.
+`make update-deps` regenerates `uv.lock`, updates the prek hooks (see below), and runs `./scripts/update-uv-version.sh`. Use `make update` to do that and re-run `make init`.
+
+`./scripts/update-uv-version.sh` looks up the newest uv release that is at least seven days old and writes it to `UV_VERSION` in the workflows under `.github/workflows/` and to the uv image tag in the `Dockerfile` (every `Dockerfile*` in the repository root). The script takes no version argument. It doesn't change `.devcontainer/Dockerfile`, which has its own uv pin.
 
 ### Lint hooks
 

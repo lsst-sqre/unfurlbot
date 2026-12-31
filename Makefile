@@ -5,7 +5,7 @@ help:
 	@echo "make run - Start a local development instance"
 	@echo "make update - Update pinned dependencies and run make init"
 	@echo "make update-deps - Update pinned dependencies"
-	@echo "make update-uv UV_VERSION=<version> - Update uv version in all config files"
+	@echo "make update-uv - Set the uv version in the workflows and the Dockerfile (newest release at least 7 days old)"
 	@echo "make lint - Lint the code with prek"
 	@echo "make typing - Run mypy"
 	@echo "make test - Run the test suite (requires Docker for Kafka)"

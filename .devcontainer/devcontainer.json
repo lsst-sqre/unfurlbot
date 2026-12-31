@@ -24,7 +24,7 @@
   "containerUser": "root",
   "remoteUser": "vscode",
   "privileged": true,
-  "postCreateCommand": "uv sync && uv run pre-commit install",
+  "postCreateCommand": "make init",
   "customizations": {
     "vscode": {
       "extensions": [

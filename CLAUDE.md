@@ -78,8 +78,8 @@ Runs the hooks in `.pre-commit-config.yaml` with prek: Ruff for formatting and l
 # Update all dependencies and re-run make init
 make update
 
-# Update only dependency pins (regenerates uv.lock, updates the prek hook
-# pins, and refreshes the pinned uv version)
+# Update only dependency pins: uv.lock, the prek hook pins and the pinned uv
+# version, each to the newest release that is at least seven days old
 make update-deps
 
 # Run only ./scripts/update-uv-version.sh (the script takes no version
@@ -88,9 +88,9 @@ make update-uv
 ```
 Uses uv to manage dependencies via `uv.lock`. Dependencies are defined in `pyproject.toml` using PEP 735 dependency groups. `make update-deps` also runs `./scripts/update-uv-version.sh`, which looks up the newest uv release that is at least seven days old and writes it to the `UV_VERSION` env in the GitHub Actions workflows and to the uv image tag in the production `Dockerfile` (every `Dockerfile*` in the repository root). The script takes no version argument, and it does not change `.devcontainer/Dockerfile`, which has its own uv pin.
 
-**Hooks:** each hook repository in `.pre-commit-config.yaml` is pinned to a commit SHA with a `# frozen: <tag>` comment. Update the pins with `make update-deps` (`prek autoupdate --freeze --cooldown-days 7`, with the `--exclude-tag` patterns in `PREK_EXCLUDE_TAGS` that skip pre-release tags); **never run a plain `prek autoupdate`**, which puts tags back and takes pre-releases. The hooks wait seven days before they take a release; the packages in `uv.lock` do not. A pinned hook still installs its tool from PyPI, so the pin covers the hook repository only.
+**Hooks:** each hook repository in `.pre-commit-config.yaml` is pinned to a commit SHA with a `# frozen: <tag>` comment. Update the pins with `make update-deps` (`prek autoupdate --freeze --cooldown-days 7`, with the `--exclude-tag` patterns in `PREK_EXCLUDE_TAGS` that skip pre-release tags); **never run a plain `prek autoupdate`**, which puts tags back and takes pre-releases. The hooks wait seven days before they take a release, like the packages in `uv.lock`. A pinned hook still installs its tool from PyPI, so the pin covers the hook repository only.
 
-**Dependabot:** opens monthly grouped pull requests for the GitHub Actions, the Docker base image and `pre-commit` (the hook pins, where it updates the commit and the `# frozen:` comment together). Each of these updates waits seven days before it takes a release; security updates do not wait. Dependabot has no version updates for `uv.lock`.
+**Dependency updates:** Dependabot opens monthly grouped pull requests for the GitHub Actions, the Docker base image, `uv` (the dependencies that `pyproject.toml` names, together with `uv.lock`) and `pre-commit` (the hook pins, where it updates the commit and the `# frozen:` comment together). Each of these updates waits seven days before it takes a release; security updates do not wait. `make update-deps` waits the same seven days (`uv lock --upgrade --exclude-newer "7 days"`, then a plain `uv lock` that removes the cutoff uv records in `uv.lock`), except for the packages in `UV_COOLDOWN_EXEMPT` in the `Makefile` (the ones Rubin publishes: documenteer, rubin-squarebot, safir, safir-logging; add a name there to exempt another). A package that is only in `uv.lock` moves with `make update-deps` or a Dependabot security update. `UV_VERSION` in the workflows and the uv image in the `Dockerfile` move **only** with `make update-deps`; nothing compares them with the `uv` pin in `uv.lock` or the `uv-lock` hook, which Dependabot can raise on its own. `make update-deps` moves a locked release that is less than seven days old back to an older one unless the package is exempt; `uv lock --upgrade-package <name>` takes it again. Don't set `exclude-newer` under `[tool.uv]`: it would also apply to Dependabot's uv runs and to every `uv sync`.
 
 ### Available Nox Sessions
 
@@ -194,4 +194,4 @@ Dependencies are defined in `pyproject.toml` using PEP 735 dependency groups:
 - `nox`: Nox testing framework dependencies
 - `typing`: Type checking dependencies (mypy, type stubs, etc.)
 
-After editing dependencies in `pyproject.toml`, run `make update-deps` to update the `uv.lock` file.
+After editing dependencies in `pyproject.toml`, run `uv lock` to update the `uv.lock` file. `make update-deps` also upgrades every other pin (see "Dependency Management" above).

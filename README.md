@@ -38,9 +38,13 @@ make run
 make update-deps
 ```
 
-`make update-deps` regenerates `uv.lock`, updates the prek hooks (see below), and runs `./scripts/update-uv-version.sh`. Use `make update` to do that and re-run `make init`.
+`make update-deps` updates every package in `uv.lock` and every prek hook (see below), and runs `./scripts/update-uv-version.sh`. Use `make update` to do that and re-run `make init`.
 
-`./scripts/update-uv-version.sh` looks up the newest uv release that is at least seven days old and writes it to `UV_VERSION` in the workflows under `.github/workflows/` and to the uv image tag in the `Dockerfile` (every `Dockerfile*` in the repository root). The script takes no version argument. It doesn't change `.devcontainer/Dockerfile`, which has its own uv pin.
+The command takes the newest release that is at least seven days old, for the packages, the hooks and uv itself. The packages that Rubin Observatory publishes are exempt from this wait, so the command takes their newest release. They are listed in the `UV_COOLDOWN_EXEMPT` variable in the `Makefile`: documenteer, rubin-squarebot, safir, and safir-logging. To exempt another package, add its name to that variable.
+
+Because of the wait, a package whose locked release is less than seven days old moves back to an older release when you run `make update-deps`, unless the package is exempt. This can happen to a release that a Dependabot security update has just locked. To take the newer release of that package again, run `uv lock --upgrade-package <name>` after `make update-deps`.
+
+`./scripts/update-uv-version.sh` looks up the newest uv release that is at least seven days old and writes it to `UV_VERSION` in the workflows under `.github/workflows/` and to the uv image tag in the `Dockerfile` (every `Dockerfile*` in the repository root). After `make update-deps` this is the uv release that `uv.lock` pins. Nothing else changes those two, so CI and the image build use a new uv release only after a pull request made with `make update-deps`. The script takes no version argument. It doesn't change `.devcontainer/Dockerfile`, which has its own uv pin.
 
 ### Lint hooks
 
@@ -56,14 +60,18 @@ The pin protects against a tag that is moved in the hook repository. A pinned ho
 
 `make update-deps` runs `prek autoupdate --freeze --cooldown-days 7`, which moves each hook to its newest tag that is at least seven days old and updates the commit and the comment together. It also passes the tag patterns in the `PREK_EXCLUDE_TAGS` variable of the `Makefile` as `--exclude-tag` options, so that a hook doesn't move to a pre-release tag such as `v4.0.0-alpha.8` or `10.0.0b4`. Don't run a plain `prek autoupdate`: it replaces the commits with tags and takes a pre-release when it is the newest tag.
 
-The seven-day wait applies to the hooks only. `make update-deps` moves the packages in `uv.lock` to their newest release right away.
-
 ### Dependabot
 
 Dependabot opens a grouped pull request each month for each of:
 
 - the GitHub Actions in the workflows;
 - the Docker base image in the `Dockerfile` (patch releases of Python only);
-- the hooks in `.pre-commit-config.yaml`, where it updates the commit and the comment of each pin together.
+- the dependencies that `pyproject.toml` names, which it updates together with `uv.lock` (the `uv` updates);
+- the hooks in `.pre-commit-config.yaml`, where it updates the commit and the comment of each pin together (the `pre-commit` updates).
 
-Each of these updates waits seven days before it takes a release. Dependabot security updates don't wait. Dependabot has no version updates for the Python dependencies in `uv.lock`; `make update-deps` updates them.
+Each of these updates waits seven days before it takes a release, like `make update-deps`. Dependabot security updates don't wait.
+
+Dependabot doesn't update these:
+
+- A package that is only in `uv.lock`, and not named in `pyproject.toml`. It changes with `make update-deps` or with a Dependabot security update.
+- `UV_VERSION` in the workflows and the uv image in the `Dockerfile`. A Dependabot pull request can raise the `uv` pin in `uv.lock`, or the version of the `uv-lock` hook, past the uv version that the workflows install. Nothing compares these versions, and the next `make update-deps` updates all of them.
